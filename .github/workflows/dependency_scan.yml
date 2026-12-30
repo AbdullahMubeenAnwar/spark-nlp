@@ -1,0 +1,84 @@
+name: dependency scan
+
+on:
+  pull_request:
+    branches:
+      - "master"
+      - "migration/scala213"
+      - "*release*"
+      - "release/**"
+      - "main"
+    paths: &paths
+      - "*.sbt"
+      - "project/**"
+      - "scripts/dependency_scan.py"
+      - ".github/dependency-scan*"
+      - ".github/workflows/dependency_scan.yml"
+  push:
+    branches:
+      - "master"
+      - "migration/scala213"
+      - "*release*"
+      - "release/**"
+      - "main"
+    paths: *paths
+  schedule:
+    # Only runs from the default branch, so it checks out both lanes itself
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+# Pull requests from forks run with this same read-only token and no secrets
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan dependencies${{ matrix.lane }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(github.event_name == 'schedule'
+          && '[{"lane": "-spark3", "ref": "master"}, {"lane": "-spark4", "ref": "migration/scala213"}]'
+          || '[{"lane": "", "ref": ""}]') }}
+    env:
+      OSV_SCANNER_VERSION: v2.8.1
+      OSV_SCANNER_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: sbt/setup-sbt@9491e4c02f17d1c7117b88ca1d882a6eb61c1895 # v1.6.1
+        with:
+          disk-cache: false
+      - name: Install OSV-Scanner
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/$OSV_SCANNER_VERSION/osv-scanner_linux_amd64"
+          echo "$OSV_SCANNER_SHA256  $RUNNER_TEMP/bin/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/osv-scanner"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Check the scan policy logic
+        run: python3 .github/tests/test_dependency_scan.py
+      - name: Scan dependencies
+        run: python3 scripts/dependency_scan.py
+      - name: Upload the report and inventory
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dependency-scan${{ matrix.lane }}
+          path: target/dependency-scan/
+          retention-days: 90
+          if-no-files-found: warn
