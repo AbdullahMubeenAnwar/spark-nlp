@@ -24,7 +24,7 @@ on:
     paths: *paths
   schedule:
     # Only runs from the default branch, so it checks out both lanes itself
-    - cron: "*/5 * * * *"
+    - cron: "0 5 * * *"
   workflow_dispatch:
 
 # Pull requests from forks run with this same read-only token and no secrets
