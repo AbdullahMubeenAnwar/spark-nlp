@@ -245,3 +245,4 @@ copyAssembledJarForPyPi := {
   IO.copyFile(jarFilePath, newJarFilePath)
   println(s"[info] $jarFilePath copied to $newJarFilePath ")
 }
+// scan test
