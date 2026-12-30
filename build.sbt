@@ -91,7 +91,7 @@ lazy val utilDependencies = Seq(
   greex,
   azureIdentity,
   azureStorage,
-  jsoup,
+  jsoup, "org.apache.logging.log4j" % "log4j-slf4j-impl" % "2.14.1",
   jakartaMail,
   angusMail,
   poiDocx
