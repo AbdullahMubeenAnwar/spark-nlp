@@ -1,0 +1,15 @@
+# Policy for scripts/dependency_scan.py. See .github/DEPENDENCY_SCANNING.md.
+
+# Severities that fail the scan. UNKNOWN is an advisory nobody has rated yet.
+fail_on = ["CRITICAL", "HIGH", "UNKNOWN"]
+
+# "spark-nlp" is what we ship. "host" is what Spark or the user supplies (Provided scope).
+fail_scopes = ["spark-nlp"]
+
+# Accept a finding for a limited time. It blocks again the day after `expires`.
+#
+# [[exception]]
+# id = "GHSA-xxxx-xxxx-xxxx"       # or the CVE id
+# package = "group:artifact"
+# reason = "Why this is not exploitable here, and who agreed"
+# expires = 2027-03-31
